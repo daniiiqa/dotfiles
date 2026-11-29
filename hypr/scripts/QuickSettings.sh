@@ -250,6 +250,7 @@ mc_flores() { case "$1" in plantadas) L plantadas planted ;; ramo) L "en ramo" b
 mc_cuantas() { [ "$1" = auto ] && L "al azar (2 a 5)" "random (2 to 5)" || echo "$1"; }
 mc_lluvia() { case "$1" in a_veces) L "a veces" sometimes ;; siempre) L siempre always ;; nunca) L nunca never ;; *) echo "$1" ;; esac; }
 mc_luces() { case "$1" in de_noche) L "de noche" "at night" ;; siempre) L siempre always ;; nunca) L nunca never ;; *) echo "$1" ;; esac; }
+mc_res() { case "$1" in normal) L "normal" "normal" ;; alta) L "alta" "high" ;; maxima) L "máxima (más CPU)" "maximum (more CPU)" ;; *) echo "$1" ;; esac; }
 mc_hora() { case "$1" in real) L "la de verdad" "real time" ;; dia) L "siempre de día" "always day" ;; noche) L "siempre de noche" "always night" ;; *) echo "$1" ;; esac; }
 mc_vida() { [ "$1" = 0 ] && L "siempre en flor" "always in bloom" || echo "$1 $(L días days)"; }
 mc_ahora() { [ "${MC[puesta]}" = yes ] && L "de fondo" "on" || L guardada off; }
@@ -260,7 +261,7 @@ mc_prende() {
   else setsid -f "$maceta" >/dev/null 2>&1; sleep 0.3; fi
 }
 MC_COLORES=(negra roja blanca azul); MC_FLORES=(plantadas ramo una); MC_VIDAS=(7 3 14 30 0)
-MC_CUANTAS=(auto 2 3 4 5); MC_LLUVIAS=(a_veces siempre nunca); MC_HORAS=(real dia noche); MC_LUCES=(de_noche siempre nunca)
+MC_CUANTAS=(auto 2 3 4 5); MC_LLUVIAS=(a_veces siempre nunca); MC_HORAS=(real dia noche); MC_LUCES=(de_noche siempre nunca); MC_RES=(normal alta maxima)
 
 # Custom (dany): los renglones de maceta en una página de machaca (con MC ya leído)
 mc_renglones() {
@@ -279,6 +280,8 @@ mc_renglones() {
       for v in "${MC_LLUVIAS[@]}"; do printf 'valor\tmc-lluvia\t%s\t%s\n' "$v" "$(mc_lluvia "$v")"; done
       printf 'opcion\tmc-luces\t%s\t%s\n' "$(L luciérnagas fireflies)" "${MC[luciernagas]:-de_noche}"
       for v in "${MC_LUCES[@]}"; do printf 'valor\tmc-luces\t%s\t%s\n' "$v" "$(mc_luces "$v")"; done
+      printf 'opcion\tmc-res\t%s\t%s\n' "$(L resolución resolution)" "${MC[resolucion]:-alta}"
+      for v in "${MC_RES[@]}"; do printf 'valor\tmc-res\t%s\t%s\n' "$v" "$(mc_res "$v")"; done
       printf 'opcion\tmc-hora\t%s\t%s\n' "$(L hora time)" "${MC[hora]:-real}"
       for v in "${MC_HORAS[@]}"; do printf 'valor\tmc-hora\t%s\t%s\n' "$v" "$(mc_hora "$v")"; done
       printf 'opcion\tmc-vida\t%s\t%s\n' "$(L "una vida dura" "one life lasts")" "${MC[ciclo_dias]}"
@@ -324,6 +327,7 @@ maceta_menu() {
     add "$(L velas candles): $(onoff "${MC[velas]}")"                             velas
     add "$(L lluvia rain): $(mc_lluvia "${MC[lluvia]:-a_veces}")"                 lluvia
     add "$(L luciérnagas fireflies): $(mc_luces "${MC[luciernagas]:-de_noche}")" luces
+    add "$(L resolución resolution): $(mc_res "${MC[resolucion]:-alta}")"          res
     add "$(L hora time): $(mc_hora "${MC[hora]:-real}")"                          hora
     add "$(L "una vida dura" "one life lasts"): $(mc_vida "${MC[ciclo_dias]}")"   vida
     add "$(L "crecer desde la tierra al ponerla" "grow from the ground when started"): $(onoff "${MC[crece]:-yes}")" crece
@@ -337,6 +341,7 @@ maceta_menu() {
       crecer)  "$maceta" crece >/dev/null 2>&1; return ;;
       otra)    "$maceta" otra >/dev/null 2>&1 ;;
       luces)   mc_pon luciernagas "$(cycle "${MC[luciernagas]:-de_noche}" "${MC_LUCES[@]}")" ;;
+      res)     mc_pon resolucion "$(cycle "${MC[resolucion]:-alta}" "${MC_RES[@]}")" ;;
       color)   mc_pon color "$(cycle "${MC[color]}" "${MC_COLORES[@]}")" ;;
       flores)  mc_pon flores "$(cycle "${MC[flores]}" "${MC_FLORES[@]}")" ;;
       cuantas) mc_pon cuantas "$(cycle "${MC[cuantas]:-auto}" "${MC_CUANTAS[@]}")" ;;
@@ -873,6 +878,7 @@ qs_hacer() {
     mc-lluvia)    mc_pon lluvia "$2" ;;
     mc-hora)      mc_pon hora "$2" ;;
     mc-luces)     mc_pon luciernagas "$2" ;;
+    mc-res)       mc_pon resolucion "$2" ;;
     mc-crecer)    "$maceta" crece >/dev/null 2>&1 ;;
     mc-otra)      "$maceta" otra >/dev/null 2>&1 ;;
     mc-crece)     mc_lee; mc_pon crece "$(mc_no "${MC[crece]:-yes}")" ;;
