@@ -262,6 +262,53 @@ mc_prende() {
 MC_COLORES=(negra roja blanca azul); MC_FLORES=(plantadas ramo una); MC_VIDAS=(7 3 14 30 0)
 MC_CUANTAS=(auto 2 3 4 5); MC_LLUVIAS=(a_veces siempre nunca); MC_HORAS=(real dia noche); MC_LUCES=(de_noche siempre nunca)
 
+# Custom (dany): los renglones de maceta en una página de machaca (con MC ya leído)
+mc_renglones() {
+      printf 'abre\tmc-crecer\t%s\t\n' "$(L "verla crecer de nuevo" "watch it grow again")"
+      [ "${MC[flores]}" != una ] && printf 'abre\tmc-otra\t%s\t\n' "$(L "otra combinación de flores" "another mix of flowers")"
+      printf 'opcion\tmc-color\tcolor\t%s\n' "${MC[color]}"
+      for v in "${MC_COLORES[@]}"; do printf 'valor\tmc-color\t%s\t%s\n' "$v" "$(mc_color "$v")"; done
+      printf 'opcion\tmc-flores\t%s\t%s\n' "$(L flores flowers)" "${MC[flores]}"
+      for v in "${MC_FLORES[@]}"; do printf 'valor\tmc-flores\t%s\t%s\n' "$v" "$(mc_flores "$v")"; done
+      if [ "${MC[flores]}" != una ]; then
+        printf 'opcion\tmc-cuantas\t%s\t%s\n' "$(L cuántas "how many")" "${MC[cuantas]:-auto}"
+        for v in "${MC_CUANTAS[@]}"; do printf 'valor\tmc-cuantas\t%s\t%s\n' "$v" "$(mc_cuantas "$v")"; done
+      fi
+      printf 'interruptor\tmc-velas\t%s\t%s\n' "$(L velas candles)" "${MC[velas]}"
+      printf 'opcion\tmc-lluvia\t%s\t%s\n' "$(L lluvia rain)" "${MC[lluvia]:-a_veces}"
+      for v in "${MC_LLUVIAS[@]}"; do printf 'valor\tmc-lluvia\t%s\t%s\n' "$v" "$(mc_lluvia "$v")"; done
+      printf 'opcion\tmc-luces\t%s\t%s\n' "$(L luciérnagas fireflies)" "${MC[luciernagas]:-de_noche}"
+      for v in "${MC_LUCES[@]}"; do printf 'valor\tmc-luces\t%s\t%s\n' "$v" "$(mc_luces "$v")"; done
+      printf 'opcion\tmc-hora\t%s\t%s\n' "$(L hora time)" "${MC[hora]:-real}"
+      for v in "${MC_HORAS[@]}"; do printf 'valor\tmc-hora\t%s\t%s\n' "$v" "$(mc_hora "$v")"; done
+      printf 'opcion\tmc-vida\t%s\t%s\n' "$(L "una vida dura" "one life lasts")" "${MC[ciclo_dias]}"
+      for v in "${MC_VIDAS[@]}"; do printf 'valor\tmc-vida\t%s\t%s\n' "$v" "$(mc_vida "$v")"; done
+      printf 'interruptor\tmc-crece\t%s\t%s\n' "$(L "crecer desde la tierra al ponerla" "grow from the ground when started")" "${MC[crece]:-yes}"
+      printf 'interruptor\tmc-login\t%s\t%s\n' "$(L "al iniciar sesión" "at login")" "${MC[al_iniciar]}"
+      printf 'abre\teditar:%s\t%s\tconfig\n' "${MC[config]}" "$(L "editar config" "edit config")"
+}
+
+# Custom (dany): el wallpaper en el menú de jale: imagen o maceta (y sus opciones)
+fondo_menu() {
+  local i names acts
+  while true; do
+    mc_lee
+    names=() acts=()
+    add() { names+=("$1"); acts+=("$2"); }
+    add "$(L fondo background): $([ "${MC[puesta]}" = yes ] && echo maceta || L imagen image)" cambia
+    if [ "${MC[puesta]}" = yes ]; then add "$(L "opciones de maceta" "maceta options") ›" maceta
+    else add "$(L "elegir imagen" "choose image")" imagen; fi
+    add "‹ $(L volver back)" volver
+    i=$(pick wallpaper "$(L "una imagen, o maceta: una dalia de letras viva" "an image, or maceta: a living flower made of letters")" "${names[@]}") || return
+    case "${acts[$i]}" in
+      cambia) qs_hacer fondo "$([ "${MC[puesta]}" = yes ] && echo imagen || echo maceta)" ;;
+      maceta) maceta_menu ;;
+      imagen) exec "$scripts/WallpaperSelect.sh" ;;
+      *)      return ;;
+    esac
+  done
+}
+
 maceta_menu() {
   local row=0 i names acts
   while true; do
@@ -633,7 +680,10 @@ qs_estado() {
     esac
     printf 'machin\t%s\n' "$v"
   fi
-  if [ -x "$maceta" ]; then mc_lee; printf 'maceta\t%s\t%s\n' "${MC[puesta]:-no}" "$(mc_ahora)"; fi
+  if [ -x "$maceta" ]; then
+    mc_lee; printf 'maceta\t%s\t%s\n' "${MC[puesta]:-no}" "$(mc_ahora)"
+    [ "${MC[puesta]}" = yes ] && printf 'fondo\tmaceta\tmaceta\n' || printf 'fondo\timagen\t%s\n' "$(L imagen image)"
+  fi
   command -v picha >/dev/null && printf 'picha\t1\n'
   command -v trompo >/dev/null && printf 'trompo\t%s\n' "$(trompo cels 2>/dev/null | grep -vc '(')"
   return 0
@@ -690,32 +740,25 @@ qs_pagina() {
       printf 'opcion\tbat-at\t%s\t%s\n' "$(L "ahorro solo al" "saver by itself at")" "${at:-20}"
       for v in 10 15 20 30 0; do printf 'valor\tbat-at\t%s\t%s\n' "$v" "$([ "$v" = 0 ] && L nunca never || echo "$v%")"; done
       printf 'abre\tfierro\t%s\t%s\n' "$(L "límites de carga y más" "charge limits and more")" fierro ;;
+    wallpaper)
+      # Custom (dany): el fondo es una imagen (awww) o maceta encima de ella;
+      # con maceta elegida, sus opciones van aquí mismo
+      printf 'titulo\twallpaper\n'
+      if [ ! -x "$maceta" ]; then
+        printf 'abre\twallpaper\t%s\t\n' "$(L "elegir imagen" "choose image")"
+        return 0
+      fi
+      mc_lee
+      printf 'nota\t%s\n' "$(L "una imagen, o maceta: una dalia de letras viva" "an image, or maceta: a living flower made of letters")"
+      printf 'elige\tfondo\timagen\t%s\t%s\n' "$(L imagen image)" "$([ "${MC[puesta]}" = yes ] && echo 0 || echo 1)"
+      printf 'elige\tfondo\tmaceta\tmaceta\t%s\n' "$([ "${MC[puesta]}" = yes ] && echo 1 || echo 0)"
+      if [ "${MC[puesta]}" = yes ]; then mc_renglones
+      else printf 'abre\twallpaper\t%s\t\n' "$(L "elegir imagen" "choose image")"; fi ;;
     maceta)
       mc_lee
       printf 'titulo\tmaceta\nnota\t%s\n' "$(L "una dalia de letras de fondo · los cambios se ven al momento" "a flower made of letters behind your windows · changes show right away")"
       printf 'interruptor\tmc-puesta\t%s\t%s\n' "$(L "de fondo" "on the desktop")" "${MC[puesta]:-no}"
-      printf 'abre\tmc-crecer\t%s\t\n' "$(L "verla crecer de nuevo" "watch it grow again")"
-      [ "${MC[flores]}" != una ] && printf 'abre\tmc-otra\t%s\t\n' "$(L "otra combinación de flores" "another mix of flowers")"
-      printf 'opcion\tmc-color\tcolor\t%s\n' "${MC[color]}"
-      for v in "${MC_COLORES[@]}"; do printf 'valor\tmc-color\t%s\t%s\n' "$v" "$(mc_color "$v")"; done
-      printf 'opcion\tmc-flores\t%s\t%s\n' "$(L flores flowers)" "${MC[flores]}"
-      for v in "${MC_FLORES[@]}"; do printf 'valor\tmc-flores\t%s\t%s\n' "$v" "$(mc_flores "$v")"; done
-      if [ "${MC[flores]}" != una ]; then
-        printf 'opcion\tmc-cuantas\t%s\t%s\n' "$(L cuántas "how many")" "${MC[cuantas]:-auto}"
-        for v in "${MC_CUANTAS[@]}"; do printf 'valor\tmc-cuantas\t%s\t%s\n' "$v" "$(mc_cuantas "$v")"; done
-      fi
-      printf 'interruptor\tmc-velas\t%s\t%s\n' "$(L velas candles)" "${MC[velas]}"
-      printf 'opcion\tmc-lluvia\t%s\t%s\n' "$(L lluvia rain)" "${MC[lluvia]:-a_veces}"
-      for v in "${MC_LLUVIAS[@]}"; do printf 'valor\tmc-lluvia\t%s\t%s\n' "$v" "$(mc_lluvia "$v")"; done
-      printf 'opcion\tmc-luces\t%s\t%s\n' "$(L luciérnagas fireflies)" "${MC[luciernagas]:-de_noche}"
-      for v in "${MC_LUCES[@]}"; do printf 'valor\tmc-luces\t%s\t%s\n' "$v" "$(mc_luces "$v")"; done
-      printf 'opcion\tmc-hora\t%s\t%s\n' "$(L hora time)" "${MC[hora]:-real}"
-      for v in "${MC_HORAS[@]}"; do printf 'valor\tmc-hora\t%s\t%s\n' "$v" "$(mc_hora "$v")"; done
-      printf 'opcion\tmc-vida\t%s\t%s\n' "$(L "una vida dura" "one life lasts")" "${MC[ciclo_dias]}"
-      for v in "${MC_VIDAS[@]}"; do printf 'valor\tmc-vida\t%s\t%s\n' "$v" "$(mc_vida "$v")"; done
-      printf 'interruptor\tmc-crece\t%s\t%s\n' "$(L "crecer desde la tierra al ponerla" "grow from the ground when started")" "${MC[crece]:-yes}"
-      printf 'interruptor\tmc-login\t%s\t%s\n' "$(L "al iniciar sesión" "at login")" "${MC[al_iniciar]}"
-      printf 'abre\teditar:%s\t%s\tconfig\n' "${MC[config]}" "$(L "editar config" "edit config")" ;;
+      mc_renglones ;;
     teclado)
       local b modo
       printf 'titulo\t%s\n' "$(L teclado keyboard)"
@@ -818,6 +861,11 @@ qs_hacer() {
     bat-at)       set_conf "$discada" BATTERY_SAVER_AT "$2" ;;
     fierro)       exec "$scripts/TuiApp.sh" fierro ;;
     mc-puesta)    mc_lee; mc_prende ;;
+    fondo)        mc_lee  # imagen: quita maceta (queda la imagen de awww); maceta: la pone encima
+                  case "$2" in
+                    imagen) [ "${MC[puesta]}" = yes ] && "$maceta" off ;;
+                    maceta) [ "${MC[puesta]}" = yes ] || { setsid -f "$maceta" >/dev/null 2>&1; sleep 0.3; } ;;
+                  esac; return 0 ;;
     mc-color)     mc_pon color "$2" ;;
     mc-flores)    mc_pon flores "$2" ;;
     mc-vida)      mc_pon ciclo_dias "$2" ;;
@@ -873,7 +921,7 @@ case "$1" in
     case "$2" in
       vis) vis_menu ;; rec) rec_menu ;; notif) notif_menu ;; bateria) bat_menu ;;
       teclado) teclado_menu ;; edit) edit_menu ;; tools) tools_menu ;;
-      fetch) fetch_menu ;; entrada) entrada_menu ;; maceta) maceta_menu ;;
+      fetch) fetch_menu ;; entrada) entrada_menu ;; maceta) maceta_menu ;; fondo) fondo_menu ;;
       *) echo "no hay menú '$2'" >&2; exit 2 ;;
     esac
     exit 0 ;;
@@ -908,7 +956,8 @@ while true; do
   add "$I_FETCH  fastfetch: $(fetch_name "$(get_conf "$discada" FETCH_STYLE)") ›" fetch
   add "$I_ENTRADA  $(L entrada entrance): $(entrada_name "$(get_conf "$discada" ENTRADA)") ›" entrada
   add "$I_SEMANA  $(L "tu semana" "your week")"                       semana
-  if [ -x "$maceta" ]; then mc_lee; add "$I_MACETA  maceta: $(mc_ahora) ›" maceta; fi
+  if [ -x "$maceta" ]; then mc_lee; add "$I_MACETA  wallpaper: $([ "${MC[puesta]}" = yes ] && echo maceta || L imagen image) ›" fondo
+  else add "$I_MACETA  wallpaper ›" wallpaper; fi
   add "$I_VIS  $(L visualizador visualizer): $(vis_now)"           vis
   add "$I_REC  $(L grabador recorder) ›"                           rec
   # Custom (dany): machín, la otra compu como monitor extra (su menú: sonido, lado, calidad)
@@ -943,7 +992,8 @@ while true; do
     fetch)  fetch_menu ;;
     entrada) entrada_menu ;;
     semana) exec "$scripts/Semana.sh" ver ;;
-    maceta) maceta_menu ;;
+    fondo)  fondo_menu ;;
+    wallpaper) exec "$scripts/WallpaperSelect.sh" ;;
     lang)   set_language "$([ "$DISCADA_LANG" = es ] && echo en || echo es)" ;;
     vis)    vis_menu ;;
     rec)    rec_menu ;;
